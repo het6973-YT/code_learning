@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeStep: 步步碼 | 程式語言互動學習</title>
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --secondary: #50E3C2;
+            --dark: #2C3E50;
+            --light: #F8F9FA;
+            --accent: #FF4081;
+            --success: #4CAF50;
+            --bg: #F0F2F5;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--dark);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 600px;
+            background: white;
+            min-height: 80vh;
+            margin: 40px 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen {
+            display: none;
+            padding: 30px;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .screen.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { color: var(--primary); font-size: 2rem; margin-bottom: 10px; }
+        h2 { color: var(--dark); margin-top: 0; }
+        p { line-height: 1.6; color: #666; }
+
+        /* 按鈕樣式 */
+        .btn {
+            padding: 15px 25px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: #357ABD; transform: scale(1.02); }
+        .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+        .btn-outline:hover { background: var(--primary); color: white; }
+
+        /* 卡片樣式 */
+        .card {
+            background: var(--light);
+            padding: 20px;
+            border-radius: 15px;
+            margin: 15px 0;
+            border-left: 5px solid var(--primary);
+            transition: transform 0.2s;
+        }
+
+        .unit-card {
+            border-left: 5px solid var(--secondary);
+            cursor: pointer;
+        }
+
+        .unit-card:hover { transform: translateX(5px); background: #EDF9F7; }
+
+        .meta-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #888;
+            margin-top: 10px;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            background: #E0E0E0;
+            color: #666;
+        }
+
+        /* 進度條 */
+        .progress-container {
+            width: 100%;
+            background: #E0E0E0;
+            height: 8px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        .progress-bar {
+            height: 100%;
+            background: var(--secondary);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        /* 測驗選項 */
+        .option {
+            display: block;
+            padding: 15px;
+            background: white;
+            border: 2px solid #EEE;
+            border-radius: 10px;
+            margin: 10px 0;
+            cursor: pointer;
+        }
+        .option:hover { border-color: var(--primary); background: #F0F7FF; }
+        .option.selected { border-color: var(--primary); background: #E1F0FF; }
+
+        hr { width: 100%; border: 0; border-top: 1px solid #EEE; margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- 1. 登陸畫面 -->
+    <div id="screen-landing" class="screen active">
+        <h1 style="margin-bottom: 5px;">👋 CodeStep</h1>
+        <p style="font-size: 1.1rem;">步步碼：從零開始，掌握數位世界的語言。</p>
+        <div style="margin-top: auto; text-align: center;">
+            <button class="btn btn-primary" onclick="quizEngine.start()">開始數位冒險測試</button>
+            <p style="font-size: 0.8rem; margin-top: 15px;">(測試後即可進入學習模式)</p>
+        </div>
+    </div>
+
+    <!-- 2. 測驗畫面 -->
+    <div id="screen-quiz" class="screen">
+        <div id="quiz-header">
+            <span id="quiz-progress" class="badge">第 1 題</span>
+        </div>
+        <h2 id="quiz-question">載入中...</h2>
+        <div id="quiz-options"></div>
+        <button class="btn btn-primary" onclick="quizEngine.next()">下一題</button>
+    </div>
+
+    <!-- 3. 看板畫面 -->
+    <div id="screen-dashboard" class="screen">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2>我的學習進度</h2>
+            <span id="overall-progress-text">0%</span>
+        </div>
+        <div class="progress-container">
+            <div id="overall-progress-bar" class="progress-bar"></div>
+        </div>
+        <div id="unit-list">
+            <!-- 單元卡片將由 JS 動態生成 -->
+        </div>
+        <button class="btn btn-outline" onclick="storage.clearProgress(); location.reload();">重置所有進度</button>
+    </div>
+
+    <!-- 4. 學習內容畫面 -->
+    <div id="screen-lesson" class="screen">
+        <div id="lesson-header">
+            <span id="lesson-tag" class="badge">單元</span>
+            <h2 id="lesson-title">單元標題</h2>
+            <div class="meta-info">
+                <span id="lesson-time">⏱️ 0 min</span>
+                <span id="lesson-goal">🎯 目標: 學習內容</span>
+            </div>
+        </div>
+        <hr>
+        <div id="lesson-content">
+            <!-- 內容 -->
+        </div>
+        <button class="btn btn-primary" onclick="lessonEngine.complete()">完成本單元</button>
+    </div>
+</div>
+
+<script>
+    /** 數據定義 **/
+    const DATA = {
+        assessment: [
+            {
+                q: "如果電腦是一個辦公室，顯示器是窗戶，那處理器(CPU)應該是誰？",
+                options: ["搬運工", "大老闆", "文件夾", "窗簾"],
+                answer: 1
+            },
+            {
+                q: "當你在瀏覽器輸入網址，你的電腦是在向誰請求資料？",
+                options: ["滑鼠", "硬碟", "伺服器", "螢幕"],
+                answer: 2
+            },
+            {
+                q: "數位世界的最小單位（0或1）通常被稱為？",
+                options: ["位元 (Bit)", "位元組 (Byte)", "比特 (Pico)", "字 (Char)"],
+                answer: 0
+            }
+        ],
+        modules: [
+            { id: 'base_1', category: '數位基石', title: '數位解碼者', time: '10 min', goal: '理解電腦硬體運作邏輯', type: 'foundation' },
+            { id: 'web_1', category: 'HTML 結構', title: '標籤的魔法', time: '8 min', goal: '理解 HTML 容器概念', type: 'web' },
+            { id: 'web_2', category: 'CSS 美化', title: '視覺的控制', time: '10 min', goal: '掌握顏色與字體控制', type: 'web' },
+            { id: 'js_1', category: 'JS 邏輯', title: '變數與盒子', time: '10 min', goal: '學會儲存資料', type: 'logic' }
+        ]
+    };
+
+    /** 路由引擎 **/
+    const router = {
+        navigate(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            const nextScreen = document.getElementById(`screen-${screenId}`);
+            if (nextScreen) nextScreen.classList.add('active');
+        }
+    };
+
+    /** 儲存引擎 **/
+    const storage = {
+        saveProgress(data) {
+            const current = JSON.parse(localStorage.getItem('codestep_progress') || '{"completedAssessment":false, "completedUnits":[]}');
+            const updated = { ...current, ...data };
+            localStorage.setItem('codestep_progress', JSON.stringify(updated));
+        },
+        getProgress() {
+            return JSON.parse(localStorage.getItem('codestep_progress') || '{"completedAssessment":false, "completedUnits":[]}');
+        },
+        clearProgress() {
+            localStorage.removeItem('codestep_progress');
+        }
+    };
+
+    /** 測驗引擎 **/
+    const quizEngine = {
+        currentIndex: 0,
+        score: 0,
+        selectedIdx: undefined,
+        start() {
+            this.currentIndex = 0;
+            this.score = 0;
+            this.selectedIdx = undefined;
+            router.navigate('quiz');
+            this.render();
+        },
+        render() {
+            const q = DATA.assessment[this.currentIndex];
+            document.getElementById('quiz-progress').innerText = `第 ${this.currentIndex + 1} 題 / ${DATA.assessment.length}`;
+            document.getElementById('quiz-question').innerText = q.q;
+            const optionsDiv = document.getElementById('quiz-options');
+            optionsDiv.innerHTML = '';
+            q.options.forEach((opt, idx) => {
+                const div = document.createElement('div');
+                div.className = 'option';
+                div.innerText = opt;
+                div.onclick = () => {
+                    document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+                    div.classList.add('selected');
+                    this.selectedIdx = idx;
+                };
+                optionsDiv.appendChild(div);
+            });
+        },
+        next() {
+            if (this.selectedIdx === undefined) return alert("請先選擇一個選項！");
+            
+            if (this.selectedIdx === DATA.assessment[this.currentIndex].answer) {
+                this.score++;
+            }
+
+            if (this.currentIndex < DATA.assessment.length - 1) {
+                this.currentIndex++;
+                this.selectedIdx = undefined;
+                this.render();
+            } else {
+                this.finish();
+            }
+        },
+        finish() {
+            const passScore = 2; 
+            if (this.score >= passScore) {
+                storage.saveProgress({ completedAssessment: true });
+                dashboard.init();
+                router.navigate('dashboard');
+            } else {
+                alert(`測試未通過（你答對了 ${this.score}/${DATA.assessment.length} 題）。請再試一次！`);
+                router.navigate('landing');
+            }
+        }
+    };
+
+    /** 看板引擎 **/
+    const dashboard = {
+        init() {
+            const progress = storage.getProgress();
+            const unitList = document.getElementById('unit-list');
+            unitList.innerHTML = '';
+
+            // 決定顯示哪些單元
+            const availableUnits = progress.completedAssessment ? DATA.modules : DATA.modules.filter(m => m.type === 'foundation');
+
+            availableUnits.forEach(unit => {
+                const isDone = progress.completedUnits.includes(unit.id);
+                const card = document.createElement('div');
+                card.className = `card unit-card ${isDone ? 'completed' : ''}`;
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between;">
+                        <strong style="font-size:1.1rem;">${unit.title}</strong>
+                        ${isDone ? '✅' : ''}
+                    </div>
+                    <div class="meta-info">
+                        <span class="badge">${unit.category}</span>
+                        <span>⏱️ ${unit.time}</span>
+                    </div>
+                    <div style="font-size:0.85rem; color:#888; margin-top:8px;">🎯 ${unit.goal}</div>
+                `;
+                if (!isDone) {
+                    card.onclick = () => lessonEngine.start(unit.id);
+                }
+                unitList.appendChild(card);
+            });
+
+            // 更新進度條
+            const completedCount = progress.completedUnits.length;
+            const totalCount = availableUnits.length;
+            const percent = Math.round((completedCount / totalCount) * 100);
+            document.getElementById('overall-progress-bar').style.width = percent + '%';
+            document.getElementById('overall-progress-text').innerText = percent + '%';
+        }
+    };
+
+    /** 學習引擎 **/
+    const lessonEngine = {
+        currentUnit: null,
+        start(unitId) {
+            const unit = DATA.modules.find(u => u.id === unitId);
+            this.currentUnit = unit;
+            document.getElementById('lesson-title').innerText = unit.title;
+            document.getElementById('lesson-tag').innerText = unit.category;
+            document.getElementById('lesson-time').innerText = `⏱️ ${unit.time}`;
+            document.getElementById('lesson-goal').innerText = `🎯 ${unit.goal}`;
+            document.getElementById('lesson-content').innerHTML = `
+                <p>這裡是 <strong>${unit.title}</strong> 的詳細教學內容。</p>
+                <p>在正式版本中，這裡會包含互動式的圖表、動畫以及實作練習區。</p>
+            `;
+            router.navigate('lesson');
+        },
+        complete() {
+            const progress = storage.getProgress();
+            if (!progress.completedUnits.includes(this.currentUnit.id)) {
+                progress.completedUnits.push(this.currentUnit.id);
+                storage.saveProgress({ completedUnits: progress.completedUnits });
+            }
+            dashboard.init();
+            router.navigate('dashboard');
+        }
+    };
+
+    // 初始化啟動
+    window.onload = () => {
+        const progress = storage.getProgress();
+        if (progress.completedAssessment) {
+            dashboard.init();
+            router.navigate('dashboard');
+        }
+    };
+</script>
+</body>
+</html>
